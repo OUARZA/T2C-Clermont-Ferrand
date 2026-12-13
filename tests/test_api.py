@@ -86,6 +86,20 @@ class DeparturesTests(unittest.TestCase):
         self.assertEqual(self.parse(data, stop="unknown"), [])
         self.assertEqual(self.parse(data, route="missing"), [])
 
+    def test_filter_terminus_before_limit(self):
+        data = fixture("jaud")
+        line = next(x for x in data if x["route_id"] == "B")
+        onward = [d for d in line["next_departures"] if d["stop_id"] == "JAUDS"]
+        onward[0]["trip_headsign"] = "Jules Verne"
+        line["next_departures"] = onward
+        with patch.object(api.time, "time", return_value=NOW):
+            result = api._parse_timetable_departures(
+                data, index(), 1, stop_id="JAUDS", route_id="B",
+                direction_id="1", termini=["AULNAT St Exupéry"],
+            )
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].destination, "AULNAT St Exupéry")
+
     def test_intermediate_terminus_and_sort_before_limit(self):
         # Synthetic reordering of real records, with an intermediate terminus.
         data = fixture("jaud")

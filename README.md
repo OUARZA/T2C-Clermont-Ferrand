@@ -13,7 +13,13 @@ L'intégration expose les passages d'une ligne à un arrêt, les perturbations d
 ligne, les informations réseau générales, ainsi que des attributs détaillés
 utilisables dans des cartes Lovelace personnalisées.
 
-## Nouveautés de la version 0.2.15
+## Nouveautés de la version 0.2.16
+
+- Filtrage facultatif et multiple des terminus pour chaque arrêt suivi.
+- Liste issue des courses GTFS du quai et de la direction sélectionnés.
+- Modification possible depuis les options, sans supprimer les entités existantes.
+
+## Historique — version 0.2.15
 
 - Réponse T2C « Departures not found » traitée comme une absence de passages : l’intégration se charge et les cartes affichent « Aucun passage disponible ».
 - Alertes de ligne conservées et reprise automatique au retour des horaires.
@@ -54,6 +60,21 @@ un remplacement manuel ; aucun fichier utilisateur n’est modifié automatiquem
 Installer la mise à jour, puis redémarrer Home Assistant. Les arrêts déjà
 configurés sont conservés ; aucune suppression ni recréation n’est nécessaire.
 Un arrêt réglé sur cinq passages reste réglé sur cinq. La carte Lovelace est désormais fournie par cette intégration (voir migration ci-dessous).
+
+## Filtrage par terminus
+
+Le filtre facultatif permet de retenir uniquement les passages dont le terminus
+correspond à un ou plusieurs libellés choisis. Les propositions proviennent des
+courses GTFS qui desservent réellement le quai et le sens sélectionnés, y compris
+les terminus qui n'ont aucun passage imminent. Sans sélection, tous les passages
+restent visibles, comme auparavant.
+
+Pour un arrêt existant : **Paramètres > Appareils et services > T2C >
+Configurer > Modifier les terminus**, puis sélectionner l'arrêt et ses destinations.
+Le filtrage précède la limitation du nombre de passages : les capteurs, leurs
+attributs et la carte intégrée affichent les mêmes départs.
+Les identifiants des entités existantes sont conservés. Les perturbations de ligne
+restent disponibles même lorsqu'aucun départ ne correspond au filtre.
 
 ## Fonctionnalités
 
@@ -415,7 +436,7 @@ contiennent notamment :
 ## Notes techniques
 
 - Domaine Home Assistant : `t2c_clermontferrand`.
-- Version actuelle : `0.2.13`.
+- Version actuelle : `0.2.16`.
 - Rafraîchissement par défaut : toutes les minutes.
 - Type d'intégration : `service`.
 - Classe IoT : `cloud_polling`.
