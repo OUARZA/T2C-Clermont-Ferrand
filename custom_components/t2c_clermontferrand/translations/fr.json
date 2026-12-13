@@ -29,6 +29,13 @@
         "data": {
           "departure_limit": "Nombre de prochains passages"
         }
+      },
+      "termini": {
+        "title": "Filtrer les terminus",
+        "description": "Facultatif : choisissez les terminus à afficher. Sans sélection, tous les passages de cette direction restent visibles.",
+        "data": {
+          "termini": "Terminus autorisés"
+        }
       }
     },
     "error": {
@@ -47,6 +54,25 @@
         "description": "Sélectionnez l'arrêt à retirer de l'intégration T2C Clermont-Ferrand.",
         "data": {
           "stop_key": "Arrêt suivi"
+        }
+      },
+      "init": {
+        "title": "Gérer les arrêts T2C",
+        "data": {
+          "action": "Action"
+        }
+      },
+      "edit_stop": {
+        "title": "Modifier le filtre d'un arrêt",
+        "data": {
+          "stop_key": "Arrêt suivi"
+        }
+      },
+      "edit_termini": {
+        "title": "Choisir les terminus à afficher",
+        "description": "Sélectionnez un ou plusieurs terminus. Laissez vide pour afficher tous les passages.",
+        "data": {
+          "termini": "Terminus autorisés"
         }
       }
     },
