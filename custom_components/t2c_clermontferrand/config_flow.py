@@ -11,6 +11,7 @@ from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
 )
 import voluptuous as vol
 
@@ -26,6 +27,7 @@ from .const import (
     CONF_STOP_ID,
     CONF_STOP_NAME,
     CONF_STOPS,
+    CONF_TERMINI,
     DEFAULT_DEPARTURE_LIMIT,
     DOMAIN,
     MAX_DEPARTURE_LIMIT,
@@ -55,6 +57,7 @@ class T2CClermontFerrandConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._route_id: str | None = None
         self._direction_id: str | None = None
         self._stop_id: str | None = None
+        self._termini: list[str] = []
 
     async def async_step_user(
         self,
@@ -168,7 +171,7 @@ class T2CClermontFerrandConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             self._stop_id = user_input[CONF_STOP_ID]
-            return await self.async_step_departures()
+            return await self.async_step_termini()
 
         try:
             stops = await self._async_get_stops(self._route_id, self._direction_id)
@@ -205,6 +208,35 @@ class T2CClermontFerrandConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             },
         )
 
+    async def async_step_termini(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Optionally select the headsigns to keep."""
+        if self._route_id is None or self._direction_id is None or self._stop_id is None:
+            return await self.async_step_user()
+        if user_input is not None:
+            self._termini = user_input.get(CONF_TERMINI, [])
+            return await self.async_step_departures()
+        try:
+            choices = await self._async_get_termini(
+                self._route_id, self._direction_id, self._stop_id
+            )
+        except T2CError:
+            _LOGGER.exception("Unable to load terminus options")
+            return self.async_show_form(step_id="termini", errors={"base": "cannot_connect"})
+        return self.async_show_form(
+            step_id="termini",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_TERMINI, default=[]): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SelectOptionDict(value=x, label=x) for x in choices],
+                        multiple=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                )
+            }),
+        )
+
     async def async_step_departures(
         self,
         user_input: dict[str, Any] | None = None,
@@ -236,6 +268,7 @@ class T2CClermontFerrandConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_STOP_ID: stop.stop_id,
                 CONF_STOP_NAME: stop.name,
                 CONF_DEPARTURE_LIMIT: departure_limit,
+                CONF_TERMINI: self._termini,
             }
             stop_key = _stop_key(stop_config)
             existing_entry = self._find_existing_hub_entry()
@@ -312,6 +345,13 @@ class T2CClermontFerrandConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         client = T2CClient(async_get_clientsession(self.hass))
         return await client.async_get_stops_for_direction(route_id, direction_id)
 
+    async def _async_get_termini(
+        self, route_id: str, direction_id: str, stop_id: str
+    ) -> list[str]:
+        """Load termini for trips serving the stop."""
+        client = T2CClient(async_get_clientsession(self.hass))
+        return await client.async_get_termini_for_stop(route_id, direction_id, stop_id)
+
     def _find_existing_hub_entry(self) -> config_entries.ConfigEntry | None:
         """Return the existing hub config entry if it exists."""
         for entry in self._async_current_entries():
@@ -332,7 +372,86 @@ class T2CClermontFerrandOptionsFlow(config_entries.OptionsFlow):
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """Manage configured stops."""
-        return await self.async_step_remove_stop(user_input)
+        if not _configured_stops(self._config_entry.data):
+            return self.async_abort(reason="no_stops")
+        if user_input is not None:
+            if user_input["action"] == "edit":
+                return await self.async_step_edit_stop()
+            return await self.async_step_remove_stop()
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema({vol.Required("action"): SelectSelector(
+                SelectSelectorConfig(options=[
+                    SelectOptionDict(value="edit", label="Modifier les terminus"),
+                    SelectOptionDict(value="remove", label="Supprimer un arrêt"),
+                ])
+            )}),
+        )
+
+    async def async_step_edit_stop(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Choose the stop to modify."""
+        configured_stops = _configured_stops(self._config_entry.data)
+        if user_input is not None:
+            self._edit_stop_key = user_input["stop_key"]
+            return await self.async_step_edit_termini()
+        return self.async_show_form(
+            step_id="edit_stop",
+            data_schema=vol.Schema({vol.Required("stop_key"): SelectSelector(
+                SelectSelectorConfig(options=[
+                    SelectOptionDict(value=_stop_key(x), label=_format_stop_label(x))
+                    for x in configured_stops
+                ])
+            )}),
+        )
+
+    async def async_step_edit_termini(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """Edit the selected terminus filter without changing entity IDs."""
+        configured_stops = _configured_stops(self._config_entry.data)
+        selected = next(
+            (x for x in configured_stops if _stop_key(x) == self._edit_stop_key),
+            None,
+        )
+        if selected is None:
+            return self.async_abort(reason="no_stops")
+        if user_input is not None:
+            selected[CONF_TERMINI] = user_input.get(CONF_TERMINI, [])
+            self.hass.config_entries.async_update_entry(
+                self._config_entry,
+                data={**self._config_entry.data, CONF_STOPS: configured_stops},
+            )
+            self.hass.async_create_task(
+                self.hass.config_entries.async_reload(self._config_entry.entry_id)
+            )
+            return self.async_create_entry(title="", data={})
+        try:
+            client = T2CClient(async_get_clientsession(self.hass))
+            choices = await client.async_get_termini_for_stop(
+                str(selected[CONF_LINE_ID]), str(selected[CONF_DIRECTION_ID]),
+                str(selected[CONF_STOP_ID]),
+            )
+        except T2CError:
+            _LOGGER.exception("Unable to load terminus options")
+            return self.async_show_form(step_id="edit_termini", errors={"base": "cannot_connect"})
+        selected_termini = list(selected.get(CONF_TERMINI) or [])
+        for value in selected_termini:
+            if value not in choices:
+                choices.append(value)
+        return self.async_show_form(
+            step_id="edit_termini",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_TERMINI, default=selected_termini): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SelectOptionDict(value=x, label=x) for x in choices],
+                        multiple=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                )
+            }),
+        )
 
     async def async_step_remove_stop(
         self,

@@ -16,6 +16,7 @@ from .const import (
     CONF_DIRECTION_ID,
     CONF_LINE_ID,
     CONF_STOP_ID,
+    CONF_TERMINI,
     DEFAULT_DEPARTURE_LIMIT,
     DEFAULT_SCAN_INTERVAL_MINUTES,
     DOMAIN,
@@ -60,6 +61,7 @@ class T2CDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 limit=departure_limit,
                 route_id=self.stop_data[CONF_LINE_ID],
                 direction_id=self.stop_data.get(CONF_DIRECTION_ID),
+                termini=self.stop_data.get(CONF_TERMINI) or None,
             )
         except T2CNoDeparturesError:
             departures = []

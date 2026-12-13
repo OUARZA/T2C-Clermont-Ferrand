@@ -271,6 +271,19 @@ class T2CClient:
         )
         return directions
 
+    async def async_get_termini_for_stop(self, route_id: str, direction_id: str, stop_id: str) -> list[str]:
+        """Return headsigns for trips serving this platform and direction."""
+        gtfs = await self._async_get_gtfs()
+        return sorted(
+            {
+                stop.direction_name
+                for stop in gtfs.route_stops.get(route_id, [])
+                if stop.stop_id == stop_id and stop.direction_id == direction_id
+                and stop.direction_name
+            },
+            key=_natural_key,
+        )
+
     async def async_get_stops_for_direction(
         self,
         route_id: str,
@@ -328,6 +341,7 @@ class T2CClient:
         limit: int,
         route_id: str | None = None,
         direction_id: str | None = None,
+        termini: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Return official website departures for the configured platform."""
         gtfs = await self._async_get_gtfs()
@@ -380,6 +394,7 @@ class T2CClient:
             stop_id=stop_id,
             route_id=route_id,
             direction_id=direction_id,
+            termini=termini,
         )
         return [departure.as_dict() for departure in departures]
 
@@ -583,6 +598,7 @@ def _parse_timetable_departures(
     stop_id: str,
     route_id: str | None = None,
     direction_id: str | None = None,
+    termini: list[str] | None = None,
 ) -> list[T2CDeparture]:
     """Filter website departures, then sort by effective instant before limiting."""
     if not isinstance(data, list):
@@ -605,6 +621,8 @@ def _parse_timetable_departures(
             if direction_id is not None and str(item.get("trip_direction_id")) != str(
                 direction_id
             ):
+                continue
+            if termini and item.get("trip_headsign") not in termini:
                 continue
             scheduled_at = _parse_t2c_datetime(item.get("theorical_departure_datetime"))
             raw_status = item.get("real_time_status")
