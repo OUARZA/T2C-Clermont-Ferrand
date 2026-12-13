@@ -13,7 +13,7 @@ L'intégration expose les passages d'une ligne à un arrêt, les perturbations d
 ligne, les informations réseau générales, ainsi que des attributs détaillés
 utilisables dans des cartes Lovelace personnalisées.
 
-## Nouveautés de la version 0.2.16
+## Nouveautés de la version 0.2.17
 
 - Filtrage facultatif et multiple des terminus pour chaque arrêt suivi.
 - Liste issue des courses GTFS du quai et de la direction sélectionnés.
@@ -436,7 +436,7 @@ contiennent notamment :
 ## Notes techniques
 
 - Domaine Home Assistant : `t2c_clermontferrand`.
-- Version actuelle : `0.2.16`.
+- Version actuelle : `0.2.17`.
 - Rafraîchissement par défaut : toutes les minutes.
 - Type d'intégration : `service`.
 - Classe IoT : `cloud_polling`.
